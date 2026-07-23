@@ -138,6 +138,19 @@ app.post('/admin/api/send', adminAuth, async (req, res) => {
 
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// Friendly landing for the API root (this service has no website of its own).
+app.get('/', (req, res) => {
+  const site = process.env.SITE_URL || '#';
+  res.type('html').send('<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex">'
+    + '<title>Bookkeeper Brewer — service</title>'
+    + '<body style="font-family:Arial,Helvetica,sans-serif;background:#f2f6fb;color:#1c2c40;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center">'
+    + '<div style="max-width:480px;padding:40px 32px;background:#fff;border:1px solid #e4edf5;border-radius:16px;box-shadow:0 18px 44px -24px rgba(31,51,76,.4)">'
+    + '<div style="font-family:Georgia,serif;font-size:22px;color:#1F334C;font-weight:bold;margin-bottom:6px">Bookkeeper Brewer</div>'
+    + '<p style="color:#5c6b7d;line-height:1.6">This is the newsletter &amp; contact <strong>service</strong> that powers the website’s forms. It’s running normally — there’s no page to view here.</p>'
+    + '<a href="' + site + '" style="display:inline-block;margin-top:8px;background:#2b4a6b;color:#fff;text-decoration:none;padding:11px 22px;border-radius:999px;font-weight:600">Go to the website</a>'
+    + '</div></body>');
+});
+
 const PORT = Number(process.env.PORT || 3000);
 app.listen(PORT, () => {
   console.log(`Newsletter backend on http://localhost:${PORT}  (admin at /admin)`);
