@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Newsletter Admin · Bookkeeper Brewer</title>
+<style>
+  :root{--navy:#1F334C;--blue:#2b4a6b;--accent:#5b9bd5;--ink:#1c2c40;--muted:#5c6b7d;--line:#e4edf5;--bg:#f2f6fb}
+  *{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+  header{background:var(--navy);color:#fff;padding:16px 24px;display:flex;align-items:center;gap:12px}
+  header b{font-family:Georgia,serif;font-size:18px}
+  header span{color:var(--accent);font-size:11px;letter-spacing:1px;text-transform:uppercase}
+  main{max-width:1000px;margin:0 auto;padding:24px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px}
+  .stat b{display:block;font-size:26px;color:var(--navy)}
+  .stat small{color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-size:11px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:20px}
+  .panel h2{margin:0 0 12px;font-size:16px;color:var(--navy)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .tag{font-size:11px;padding:3px 9px;border-radius:999px;font-weight:bold}
+  .confirmed{background:#e3f2e6;color:#256b39}.pending{background:#fff3d6;color:#8a6d1a}.unsubscribed{background:#f2e2e2;color:#8a2a2a}
+  select,button{font:inherit;padding:9px 14px;border-radius:8px;border:1px solid var(--line)}
+  button{background:var(--blue);color:#fff;border:none;cursor:pointer}
+  button.ghost{background:#fff;color:var(--blue);border:1px solid var(--blue)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .warn{background:#fff3d6;color:#8a6d1a;padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:12px}
+  .ok{color:#256b39}.bad{color:#8a2a2a}
+</style>
+</head>
+<body>
+<header><b>Bookkeeper Brewer</b><span>Newsletter Admin</span></header>
+<main>
+  <div id="transport"></div>
+  <div class="cards" id="stats"></div>
+
+  <div class="panel">
+    <h2>Send a newsletter</h2>
+    <div class="row">
+      <select id="month"></select>
+      <button class="ghost" onclick="preview()">Preview</button>
+      <button onclick="sendNow()">Send now to confirmed list</button>
+      <span id="sendMsg" style="font-size:13px"></span>
+    </div>
+    <p style="color:var(--muted);font-size:13px;margin:12px 0 0">Automatic sends also run on your schedule (see <code>SEND_CRON</code>). This button sends immediately.</p>
+  </div>
+
+  <div class="panel">
+    <h2>Recent sends</h2>
+    <table id="sends"><thead><tr><th>Sent</th><th>Month</th><th>Subject</th><th>Delivered</th><th>Failed</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="panel">
+    <h2>Subscribers</h2>
+    <table id="subs"><thead><tr><th>Email</th><th>Name</th><th>Status</th><th>Source</th><th>Joined</th></tr></thead><tbody></tbody></table>
+  </div>
+</main>
+<script>
+const MONTHS=['','January','February','March','April','May','June','July','August','September','October','November','December'];
+async function j(u,o){const r=await fetch(u,o);if(!r.ok)throw new Error(r.status);return r.json();}
+async function load(){
+  const o=await j('/admin/api/overview');
+  const c=o.counts;
+  document.getElementById('stats').innerHTML=[
+    ['Total',c.total],['Confirmed',c.confirmed],['Pending',c.pending],['Unsubscribed',c.unsubscribed]
+  ].map(([l,v])=>`<div class="stat"><b>${v}</b><small>${l}</small></div>`).join('');
+  document.getElementById('transport').innerHTML = o.transport.ok ? '' :
+    `<div class="warn">⚠ Mail transport not ready: ${o.transport.error||'check your .env credentials'}. Emails will not send until this is fixed.</div>`;
+  const sel=document.getElementById('month');
+  sel.innerHTML=o.templates.map(t=>`<option value="${t.month}">${MONTHS[t.month]} — ${t.subject}</option>`).join('');
+  sel.value=new Date().getMonth()+1;
+  document.querySelector('#sends tbody').innerHTML=o.sends.map(s=>
+    `<tr><td>${s.sent_at}</td><td>${MONTHS[s.month]}</td><td>${s.subject}</td><td>${s.recipients}</td><td class="${s.failures?'bad':''}">${s.failures}</td></tr>`).join('')||'<tr><td colspan=5 style="color:#5c6b7d">No sends yet.</td></tr>';
+  const subs=await j('/admin/api/subscribers');
+  document.querySelector('#subs tbody').innerHTML=subs.map(s=>
+    `<tr><td>${s.email}</td><td>${s.name||''}</td><td><span class="tag ${s.status}">${s.status}</span></td><td>${s.source||''}</td><td>${(s.created_at||'').slice(0,10)}</td></tr>`).join('')||'<tr><td colspan=5 style="color:#5c6b7d">No subscribers yet.</td></tr>';
+}
+function preview(){window.open('/admin/api/preview/'+document.getElementById('month').value,'_blank');}
+async function sendNow(){
+  const m=document.getElementById('month').value;
+  if(!confirm('Send the '+MONTHS[m]+' newsletter to all confirmed subscribers now?'))return;
+  document.getElementById('sendMsg').textContent='Sending…';
+  try{const r=await j('/admin/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({month:Number(m)})});
+    document.getElementById('sendMsg').innerHTML='<span class="ok">✓ Sent '+r.sent+' / failed '+r.failed+'</span>';load();}
+  catch(e){document.getElementById('sendMsg').innerHTML='<span class="bad">Error sending</span>';}
+}
+load();
+</script>
+</body>
+</html>

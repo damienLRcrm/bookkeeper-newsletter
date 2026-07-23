@@ -1,0 +1,47 @@
+# Render.com Blueprint — one service, always-on, with a persistent disk for SQLite.
+# Deploy: push this repo to GitHub, then Render → New → Blueprint → pick the repo.
+# Secrets (sync:false) are entered in the Render dashboard, not stored in this file.
+services:
+  - type: web
+    name: bookkeeper-newsletter
+    runtime: node
+    plan: starter            # always-on (needed so the monthly scheduler runs); ~$7/mo
+    region: ohio
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: DB_PATH
+        value: /var/data/data.sqlite
+      - key: PORT
+        value: "3000"
+      - key: MAIL_TRANSPORT
+        value: ses
+      - key: SES_SMTP_PORT
+        value: "587"
+      - key: SEND_CRON
+        value: "0 9 1 * *"
+      - key: TZ
+        value: America/New_York
+      # --- Secrets & site-specific values: set these in the Render dashboard ---
+      - { key: PUBLIC_BASE_URL, sync: false }   # https://<your-service>.onrender.com (or custom domain)
+      - { key: SITE_URL,        sync: false }   # https://bookkeeperbrewer.com
+      - { key: ALLOWED_ORIGINS, sync: false }   # site origins allowed to POST
+      - { key: FROM_NAME,       sync: false }
+      - { key: FROM_EMAIL,      sync: false }
+      - { key: REPLY_TO,        sync: false }
+      - { key: CONTACT_TO,      sync: false }
+      - { key: BUSINESS_NAME,   sync: false }
+      - { key: BUSINESS_ADDRESS, sync: false }
+      - { key: SES_SMTP_HOST,   sync: false }
+      - { key: SES_SMTP_USER,   sync: false }
+      - { key: SES_SMTP_PASS,   sync: false }
+      - { key: ADMIN_USER,      sync: false }
+      - { key: ADMIN_PASS,      sync: false }
